@@ -1,0 +1,7 @@
+<resources>
+    <style name="Theme.MsgReceiver" parent="android:style/Theme.Material.NoActionBar">
+        <item name="android:windowBackground">#101613</item>
+        <item name="android:colorAccent">#91D8BA</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+    </style>
+</resources>

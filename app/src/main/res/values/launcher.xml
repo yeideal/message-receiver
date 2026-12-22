@@ -1,0 +1,5 @@
+<resources>
+    <color name="receiver_icon_background">#174D40</color>
+    <item type="mipmap" name="ic_launcher">@drawable/receiver_launcher_legacy</item>
+    <item type="mipmap" name="ic_launcher_round">@drawable/receiver_launcher_legacy</item>
+</resources>
