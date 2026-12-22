@@ -4,8 +4,9 @@
 
 - `trunk`：日常集成分支；功能分支与修复分支从这里建立并通过 PR/CI 验收。
 - `master`：仅保留正式发布历史。
-- `release/<version>`：从已验收的 `trunk` 创建，版本冻结后同时合入 `master` 与 `trunk`。
-- 正式标签：只在 `master` 的 release-finish 提交上创建，格式为 `v<versionName>`。
+- `release/<version>`：从已验收的 `trunk` 创建，版本冻结后以 merge commit 合入 `master`。
+- 正式标签：只在 `master` 上的 release-finish merge commit 创建，格式为 `v<versionName>`。
+- 回合：正式标签创建后，将已打标签的 `master` 提交再以 merge commit 合回 `trunk`；不直接把 release 分支分别合入两个长期分支。
 
 PR、功能分支和 release 分支只运行无签名 CI。只有正式标签会读取 GitHub Actions Secrets，构建并验证正式签名 APK，生成 SHA-256，发布 GitHub Release，再从 Release 下载资产复核校验和。
 
@@ -26,9 +27,10 @@ PR、功能分支和 release 分支只运行无签名 CI。只有正式标签会
 以当前 Android `versionName = "1.0"`、`versionCode = 1` 为例：
 
 1. 确认 `trunk` 上目标改动已通过 CI 和验收。
-2. 从 `trunk` 创建 `release/1.0`，只允许版本与发布文档修正。
-3. release CI 成功后，将 release 分支以 merge commit 合入 `master`，再合回 `trunk`。
-4. 在 `master` 的 release-finish 提交创建并推送 `v1.0`。
-5. 必须等 `Release signed APK` 成功，并核对 Release 中 APK 与 `.sha256` 均可下载，才能宣告发布完成。
+2. 从该已验收快照创建 `release/1.0`，只允许版本与发布文档修正。
+3. release CI 成功后，以 `--no-ff` merge commit 将 `release/1.0` 合入 `master`；该提交就是 release-finish 提交。
+4. 在此 `master` merge commit 创建并推送 `v1.0`。流水线会验证标签解析出的提交等于触发 SHA，且该提交是远端 `master` 的祖先。
+5. 将含有 `v1.0` 的 `master` 以 `--no-ff` merge commit 合回 `trunk` 并推送，保证后续开发包含正式发布历史。
+6. 必须等 `Release signed APK` 成功，并核对 Release 中 APK 与 `.sha256` 均可下载，才能宣告发布完成。
 
-流水线会拒绝标签与 `versionName` 不一致、签名凭据缺失、证书指纹不符、APK 签名校验失败或下载后 SHA-256 不一致的发布。
+这与 git-flow 的核心语义一致：release 分支结束到生产分支并打标签，再把正式发布结果回合开发分支。流水线会拒绝不属于 `master` 的标签、标签与 `versionName` 不一致、签名凭据缺失、证书指纹不符、APK 签名校验失败或下载后 SHA-256 不一致的发布。
