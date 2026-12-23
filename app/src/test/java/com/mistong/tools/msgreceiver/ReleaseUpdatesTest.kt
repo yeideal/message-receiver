@@ -61,6 +61,35 @@ class ReleaseUpdatesTest {
         assertEquals(UpdateCheck.InvalidRelease, ReleaseUpdates.select(release(code = "0"), 4))
     }
 
+    private fun cleanRelease(version: String = "1.0.4", code: String = "5"): ReleaseMetadata {
+        val name = "message-receiver-$version.apk"
+        val url = "https://github.com/yeideal/message-receiver/releases/download/v$version/$name"
+        return ReleaseMetadata("v$version", false, false, "更新说明", listOf(
+            ReleaseAsset(name, url, true, 15395109),
+            ReleaseAsset("$name.sha256", "$url.sha256", true, 100),
+        ), "Message Receiver $version ($code)")
+    }
+
+    @Test fun cleanNameUsesVerifiedTitleVersionCode() {
+        val result = ReleaseUpdates.select(cleanRelease(), 4) as UpdateCheck.Available
+        assertEquals(5L, result.update.code)
+        assertEquals("https://github.com/yeideal/message-receiver/releases/download/v1.0.4/message-receiver-1.0.4.apk", result.update.downloadUrl)
+        assertEquals(UpdateCheck.Current, ReleaseUpdates.select(cleanRelease(), 5))
+        assertEquals(UpdateCheck.Current, ReleaseUpdates.select(cleanRelease(), 6))
+    }
+
+    @Test fun cleanNameRejectsMissingOrConflictingMetadata() {
+        val r = cleanRelease()
+        for (title in listOf("", "Message Receiver 1.0.3 (5)", "Message Receiver 1.0.4 (0)", "Message Receiver 1.0.4 (9999999999)", "1.0.4")) {
+            assertEquals(UpdateCheck.InvalidRelease, ReleaseUpdates.select(r.copy(title = title), 4))
+        }
+        assertEquals(UpdateCheck.InvalidRelease, ReleaseUpdates.select(r.copy(assets = r.assets + release().assets), 4))
+        val legacy = release().copy(title = "Message Receiver 1.0.4 (5)")
+        assertTrue(ReleaseUpdates.select(legacy, 4) is UpdateCheck.Available)
+        assertEquals(UpdateCheck.InvalidRelease, ReleaseUpdates.select(legacy.copy(title = "Message Receiver 1.0.4 (6)"), 4))
+        assertEquals(UpdateCheck.InvalidRelease, ReleaseUpdates.select(legacy.copy(title = "Message Receiver 1.0.5 (5)"), 4))
+    }
+
     @Test fun automaticChecksAtMostDailyButClockRollbackRecovers() {
         val day = ReleaseUpdates.AUTO_CHECK_INTERVAL_MS
         assertTrue(ReleaseUpdates.autoCheckDue(day, 0))

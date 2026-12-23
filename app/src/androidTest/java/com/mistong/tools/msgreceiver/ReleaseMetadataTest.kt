@@ -13,14 +13,15 @@ import org.junit.runner.RunWith
 class ReleaseMetadataTest {
     @Test fun parsesGitHubResponseWithoutNetwork() {
         val json = """{
-          "tag_name":"v1.0.4","draft":false,"prerelease":false,"body":"Synthetic release",
+          "tag_name":"v1.0.4","name":"Message Receiver 1.0.4 (5)","draft":false,"prerelease":false,"body":"Synthetic release",
           "assets":[
-            {"name":"message-receiver-1.0.4-5.apk","browser_download_url":"https://github.com/yeideal/message-receiver/releases/download/v1.0.4/message-receiver-1.0.4-5.apk","state":"uploaded","size":15000000},
-            {"name":"message-receiver-1.0.4-5.apk.sha256","browser_download_url":"https://github.com/yeideal/message-receiver/releases/download/v1.0.4/message-receiver-1.0.4-5.apk.sha256","state":"uploaded","size":100}
+            {"name":"message-receiver-1.0.4.apk","browser_download_url":"https://github.com/yeideal/message-receiver/releases/download/v1.0.4/message-receiver-1.0.4.apk","state":"uploaded","size":15000000},
+            {"name":"message-receiver-1.0.4.apk.sha256","browser_download_url":"https://github.com/yeideal/message-receiver/releases/download/v1.0.4/message-receiver-1.0.4.apk.sha256","state":"uploaded","size":100}
           ]}
         """
         val result = ReleaseUpdates.select(ReleaseUpdates.decode(json), 4) as UpdateCheck.Available
         assertEquals(5L, result.update.code)
         assertEquals("Synthetic release", result.update.notes)
+        assertTrue(result.update.downloadUrl.endsWith("/message-receiver-1.0.4.apk"))
     }
 }

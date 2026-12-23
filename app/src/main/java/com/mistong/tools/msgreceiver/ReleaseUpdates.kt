@@ -24,6 +24,7 @@ internal data class ReleaseMetadata(
     val prerelease: Boolean,
     val notes: String,
     val assets: List<ReleaseAsset>,
+    val title: String = "",
 )
 
 internal data class AppUpdate(val version: String, val code: Long, val downloadUrl: String, val releaseUrl: String, val notes: String)
@@ -41,7 +42,8 @@ internal object ReleaseUpdates {
     private const val MAX_APK_BYTES = 250L * 1024 * 1024
     const val AUTO_CHECK_INTERVAL_MS = 24L * 60 * 60 * 1000
     private val stableTag = Regex("^v(0|[1-9][0-9]{0,8})\\.(0|[1-9][0-9]{0,8})\\.(0|[1-9][0-9]{0,8})$")
-    private val stableAsset = Regex("^message-receiver-(\\d+\\.\\d+\\.\\d+)-([1-9][0-9]{0,9})\\.apk$")
+    private val stableAsset = Regex("^message-receiver-(\\d+\\.\\d+\\.\\d+)(?:-([1-9][0-9]{0,9}))?\\.apk$")
+    private val releaseTitle = Regex("^Message Receiver (\\d+\\.\\d+\\.\\d+) \\(([1-9][0-9]{0,9})\\)$")
 
     fun autoCheckDue(now: Long, lastAttempt: Long): Boolean =
         lastAttempt <= 0 || now < lastAttempt || now - lastAttempt >= AUTO_CHECK_INTERVAL_MS
@@ -56,7 +58,15 @@ internal object ReleaseUpdates {
         val apk = apks.single()
         val match = stableAsset.matchEntire(apk.name) ?: return UpdateCheck.InvalidRelease
         if (match.groupValues[1] != version) return UpdateCheck.InvalidRelease
-        val code = match.groupValues[2].toLongOrNull() ?: return UpdateCheck.InvalidRelease
+        // Older published files contain versionCode; newer names use the formal
+        // release title produced from the APK version verified by the signing job.
+        val legacyCode = match.groupValues[2].toLongOrNull()
+        val titleMatch = releaseTitle.matchEntire(metadata.title)
+        if (metadata.title.isNotEmpty() && titleMatch == null) return UpdateCheck.InvalidRelease
+        if (titleMatch != null && titleMatch.groupValues[1] != version) return UpdateCheck.InvalidRelease
+        val titleCode = titleMatch?.groupValues?.get(2)?.toLongOrNull()
+        if (legacyCode != null && titleCode != null && legacyCode != titleCode) return UpdateCheck.InvalidRelease
+        val code = titleCode ?: legacyCode ?: return UpdateCheck.InvalidRelease
         if (code > Int.MAX_VALUE || apk.size !in 1..MAX_APK_BYTES || !apk.uploaded) {
             return UpdateCheck.InvalidRelease
         }
@@ -81,6 +91,7 @@ internal object ReleaseUpdates {
             draft = obj.getBoolean("draft"),
             prerelease = obj.getBoolean("prerelease"),
             notes = obj.optString("body", "").take(4000),
+            title = obj.optString("name", ""),
             assets = List(assets.length()) { i ->
                 val asset = assets.getJSONObject(i)
                 ReleaseAsset(
