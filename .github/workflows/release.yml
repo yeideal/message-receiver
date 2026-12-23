@@ -1,0 +1,175 @@
+name: Release signed APK
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    outputs:
+      version_name: ${{ steps.version.outputs.name }}
+      version_code: ${{ steps.version.outputs.code }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@ed408507eac070d1f99cc633dbcf757c94c7933a # v4
+      - name: Validate formal tag and version
+        id: version
+        shell: bash
+        run: |
+          set -euo pipefail
+          git fetch --no-tags origin master:refs/remotes/origin/master
+          tag_commit="$(git rev-list -n 1 "$GITHUB_REF_NAME")"
+          test "$tag_commit" = "$GITHUB_SHA"
+          git merge-base --is-ancestor "$tag_commit" origin/master
+          name="$(sed -n 's/^[[:space:]]*versionName = "\([^"]*\)"/\1/p' app/build.gradle.kts)"
+          code="$(sed -n 's/^[[:space:]]*versionCode = \([0-9][0-9]*\)/\1/p' app/build.gradle.kts)"
+          [[ "$name" =~ ^[0-9]+(\.[0-9]+)+$ ]]
+          [[ "$code" =~ ^[1-9][0-9]*$ ]]
+          test "v$name" = "$GITHUB_REF_NAME"
+          printf 'name=%s\ncode=%s\n' "$name" "$code" >> "$GITHUB_OUTPUT"
+      - name: Test and build unsigned APK
+        run: ./gradlew --no-daemon :app:testDebugUnitTest :app:assembleRelease
+      - name: Verify relay
+        working-directory: relay
+        env:
+          PYTHONDONTWRITEBYTECODE: "1"
+        run: python3 -m unittest -v
+      - name: Stage unsigned APK
+        shell: bash
+        run: |
+          set -euo pipefail
+          apk=app/build/outputs/apk/release/app-release-unsigned.apk
+          test -f "$apk"
+          mkdir -p release-input
+          cp "$apk" release-input/unsigned.apk
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: unsigned-release
+          path: release-input/unsigned.apk
+          if-no-files-found: error
+          retention-days: 1
+
+  sign:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: unsigned-release
+          path: release-input
+      - name: Sign and verify APK
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          EXPECTED_CERT_SHA256: ${{ secrets.ANDROID_CERT_SHA256 }}
+          VERSION_NAME: ${{ needs.build.outputs.version_name }}
+          VERSION_CODE: ${{ needs.build.outputs.version_code }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          for name in ANDROID_KEYSTORE_BASE64 ANDROID_KEYSTORE_PASSWORD ANDROID_KEY_ALIAS ANDROID_KEY_PASSWORD EXPECTED_CERT_SHA256; do
+            test -n "${!name}"
+          done
+          umask 077
+          work="$(mktemp -d "$RUNNER_TEMP/message-receiver-sign.XXXXXX")"
+          trap 'rm -rf -- "$work"' EXIT
+          ks="$work/release.p12"
+          printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$ks"
+          actual="$(keytool -list -v -keystore "$ks" -storetype PKCS12 -storepass:env ANDROID_KEYSTORE_PASSWORD -alias "$ANDROID_KEY_ALIAS" | awk -F': ' '/SHA256:/{print $2; exit}' | tr -d ':' | tr '[:lower:]' '[:upper:]')"
+          expected="$(printf '%s' "$EXPECTED_CERT_SHA256" | tr -d ':' | tr '[:lower:]' '[:upper:]')"
+          [[ "$actual" =~ ^[A-F0-9]{64}$ ]]
+          test "$actual" = "$expected"
+          tools_dir="$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -1 | xargs dirname)"
+          test -x "$tools_dir/apksigner"
+          "$tools_dir/zipalign" -P 16 -f 4 release-input/unsigned.apk "$work/aligned.apk"
+          mkdir -p release-output
+          output="message-receiver-${VERSION_NAME}-${VERSION_CODE}.apk"
+          "$tools_dir/apksigner" sign --ks "$ks" --ks-type PKCS12 --ks-key-alias "$ANDROID_KEY_ALIAS" --ks-pass env:ANDROID_KEYSTORE_PASSWORD --key-pass env:ANDROID_KEY_PASSWORD --out "release-output/$output" "$work/aligned.apk"
+          "$tools_dir/zipalign" -P 16 -c 4 "release-output/$output"
+          "$tools_dir/apksigner" verify --verbose --print-certs "release-output/$output"
+          apk_cert="$("$tools_dir/apksigner" verify --print-certs "release-output/$output" | awk -F': ' '/Signer #1 certificate SHA-256 digest:/{print $2; exit}' | tr -d ':' | tr '[:lower:]' '[:upper:]')"
+          test "$apk_cert" = "$expected"
+          badging="$("$tools_dir/aapt" dump badging "release-output/$output" | sed -n '1p')"
+          [[ "$badging" == *"name='com.mistong.tools.msgreceiver'"* ]]
+          [[ "$badging" == *"versionCode='$VERSION_CODE'"* ]]
+          [[ "$badging" == *"versionName='$VERSION_NAME'"* ]]
+          (cd release-output && sha256sum "$output" > "$output.sha256")
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: signed-release
+          path: |
+            release-output/*.apk
+            release-output/*.apk.sha256
+          if-no-files-found: error
+          retention-days: 1
+
+  publish:
+    needs: [build, sign]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: signed-release
+          path: release-output
+      - name: Verify draft, publish and confirm public downloads
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          VERSION_NAME: ${{ needs.build.outputs.version_name }}
+          VERSION_CODE: ${{ needs.build.outputs.version_code }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          apk="message-receiver-${VERSION_NAME}-${VERSION_CODE}.apk"
+          cd release-output
+          sha256sum -c "$apk.sha256"
+          title="Message Receiver ${VERSION_NAME} (${VERSION_CODE})"
+          notes="Signed Android APK with SHA-256 checksum. If an existing installation uses a different signing certificate, it cannot be upgraded in place; preserve its data before changing installations."
+          if ! gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
+            gh release create "$GITHUB_REF_NAME" --draft --verify-tag --title "$title" --notes "$notes"
+          fi
+          draft="$(gh release view "$GITHUB_REF_NAME" --json isDraft --jq .isDraft)"
+          assets="$(gh release view "$GITHUB_REF_NAME" --json assets --jq '.assets[].name')"
+          check_dir="$(mktemp -d)"
+          for name in "$apk" "$apk.sha256"; do
+            if printf '%s\n' "$assets" | grep -Fxq "$name"; then
+              gh release download "$GITHUB_REF_NAME" --pattern "$name" --dir "$check_dir"
+              cmp "$name" "$check_dir/$name"
+            else
+              test "$draft" = true
+              gh release upload "$GITHUB_REF_NAME" "$name"
+              gh release download "$GITHUB_REF_NAME" --pattern "$name" --dir "$check_dir"
+              cmp "$name" "$check_dir/$name"
+            fi
+          done
+          (cd "$check_dir" && sha256sum -c "$apk.sha256")
+          if test "$draft" = true; then gh release edit "$GITHUB_REF_NAME" --draft=false; fi
+          public_dir="$(mktemp -d)"
+          for name in "$apk" "$apk.sha256"; do
+            curl -fL --retry 3 --retry-all-errors "https://github.com/$GH_REPO/releases/download/$GITHUB_REF_NAME/$name" -o "$public_dir/$name"
+            cmp "$name" "$public_dir/$name"
+          done
+          (cd "$public_dir" && sha256sum -c "$apk.sha256")
