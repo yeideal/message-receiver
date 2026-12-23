@@ -29,13 +29,17 @@ PR、功能分支和 release 分支只运行无签名 CI。正式标签的构建
 
 trunk 和 master 均受保护，正式与回合合并必须使用 PR，等待 GitHub Actions verify 成功后使用 merge commit。
 
-以当前 Android `versionName = "1.0.1"`、`versionCode = 2` 为例：
+以 Android `versionName = "1.0.3"`、`versionCode = 4` 为例：
 
 1. 确认 `trunk` 上目标改动已通过 CI 和验收。
-2. 从该已验收快照创建 `release/1.0.1`，只允许版本与发布文档修正。
-3. release CI 成功后，以 `--no-ff` merge commit 将 `release/1.0.1` 合入 `master`；该提交就是 release-finish 提交。
-4. 在此 `master` merge commit 创建并推送 `v1.0.1`。流水线会验证标签解析出的提交等于触发 SHA，且该提交是远端 `master` 的祖先。
-5. 将含有 `v1.0.1` 的 `master` 以 `--no-ff` merge commit 合回 `trunk` 并推送，保证后续开发包含正式发布历史。
+2. 从该已验收快照创建 `release/1.0.3`，只允许版本与发布文档修正。
+3. release CI 成功后，以 `--no-ff` merge commit 将 `release/1.0.3` 合入 `master`；该提交就是 release-finish 提交。
+4. 在此 `master` merge commit 创建并推送 `v1.0.3`。流水线会验证标签解析出的提交等于触发 SHA，且该提交是远端 `master` 的祖先。
+5. 将含有 `v1.0.3` 的 `master` 以 `--no-ff` merge commit 合回 `trunk` 并推送，保证后续开发包含正式发布历史。
 6. 必须等 `Release signed APK` 成功，并核对 Release 中 APK 与 `.sha256` 均可下载，才能宣告发布完成。
 
 这与 git-flow 的核心语义一致：release 分支结束到生产分支并打标签，再把正式发布结果回合开发分支。流水线会拒绝不属于 `master` 的标签、标签与 `versionName` 不一致、签名凭据缺失、证书指纹不符、APK 签名校验失败或下载后 SHA-256 不一致的发布。
+
+## APK 命名
+
+自 1.0.3 起，公开安装包文件名为 `message-receiver-<versionName>.apk`，校验文件名为 `<APK文件名>.sha256`，不含内部构建号。正式 Release 标题保持机器可解析的 `Message Receiver <versionName> (<versionCode>)` 格式，签名任务核对 APK 实际包名、versionName、versionCode 和证书后才可发布。客户端兼容已发布的带构建号文件名，不修改旧标签及资产。

@@ -56,6 +56,10 @@ internal fun SettingsScreen(
     onSave: (AppSettings) -> Unit,
     onTest: () -> Unit,
     onMessage: (String) -> Unit,
+    versionName: String,
+    checkingUpdate: Boolean,
+    onCheckUpdate: () -> Unit,
+    onOpenReleases: () -> Unit,
 ) {
     val context = LocalContext.current
     val focus = LocalFocusManager.current
@@ -206,6 +210,21 @@ internal fun SettingsScreen(
                             RuleField("白名单发送人", allowed, "每行一个姓名、号码或号码片段") { allowed = it }
                             RuleField("白名单内容", keywords, "每行一个短信关键词") { keywords = it }
                         }
+                    }
+                }
+            }
+            item {
+                SectionHeading("关于应用")
+                Panel {
+                    Column(Modifier.fillMaxWidth().padding(16.dp)) {
+                        Text("当前版本 $versionName", style = MaterialTheme.typography.bodyLarge)
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            TextButton(onClick = onCheckUpdate, enabled = !checkingUpdate) {
+                                Text(if (checkingUpdate) "检查中…" else "检查更新")
+                            }
+                            TextButton(onClick = onOpenReleases) { Text("查看发布") }
+                        }
+                        Text("启动时每日检查 GitHub 正式版，不会自动安装。", style = MaterialTheme.typography.bodySmall)
                     }
                 }
             }

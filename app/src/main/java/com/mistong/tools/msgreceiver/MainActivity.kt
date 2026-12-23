@@ -19,6 +19,8 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -31,6 +33,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -57,9 +60,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.core.content.pm.PackageInfoCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.LifecycleResumeEffect
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -125,6 +130,36 @@ private fun MessageReceiverApp() {
         runCatching { context.startActivity(intent) }.onFailure { notify("无法打开此系统设置") }
     }
     fun appSettings() = openSystem(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${context.packageName}")))
+    val installedInfo = remember { context.packageManager.getPackageInfo(context.packageName, 0) }
+    val versionName = installedInfo.versionName.orEmpty()
+    val versionCode = PackageInfoCompat.getLongVersionCode(installedInfo)
+    val updatePrefs = remember { context.getSharedPreferences("release_update_check", android.content.Context.MODE_PRIVATE) }
+    var checkingUpdate by remember { mutableStateOf(false) }
+    var pendingUpdate by remember { mutableStateOf<AppUpdate?>(null) }
+    fun checkUpdate(manual: Boolean) {
+        if (checkingUpdate) return
+        val now = System.currentTimeMillis()
+        if (!manual && !ReleaseUpdates.autoCheckDue(now, updatePrefs.getLong("lastAttempt", 0))) return
+        checkingUpdate = true
+        updatePrefs.edit().putLong("lastAttempt", now).apply()
+        scope.launch {
+            try {
+                when (val result = withContext(Dispatchers.IO) { ReleaseUpdates.fetch(versionCode) }) {
+                    is UpdateCheck.Available -> pendingUpdate = result.update
+                    UpdateCheck.Current -> if (manual) notify("已是最新正式版")
+                    UpdateCheck.InvalidRelease -> if (manual) notify("未找到有效的正式安装包，请稍后再试")
+                }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                if (manual) notify("检查更新失败，请检查 GitHub 网络连接后重试")
+            } finally {
+                checkingUpdate = false
+            }
+        }
+    }
+    LaunchedEffect(Unit) { checkUpdate(false) }
+
 
     var requestedPermission by rememberSaveable { mutableStateOf<String?>(null) }
     val permissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { allowed ->
@@ -226,7 +261,9 @@ private fun MessageReceiverApp() {
                                     }
                                 }
                             }
-                        }, onMessage = ::notify)
+                        }, onMessage = ::notify, versionName = versionName,
+                            checkingUpdate = checkingUpdate, onCheckUpdate = { checkUpdate(true) },
+                            onOpenReleases = { openSystem(Intent(Intent.ACTION_VIEW, Uri.parse(ReleaseUpdates.RELEASES_PAGE))) })
                         Page.LICENSES -> LicenseScreen()
                         Page.HISTORY -> HistoryScreen(history) {
                             repo.clearHistory()
@@ -237,4 +274,31 @@ private fun MessageReceiverApp() {
             }
         }
     }
+    pendingUpdate?.let { update ->
+        AlertDialog(
+            onDismissRequest = { pendingUpdate = null },
+            title = { Text("发现新版本 ${update.version}") },
+            text = {
+                androidx.compose.foundation.layout.Column(
+                    Modifier.verticalScroll(rememberScrollState()),
+                ) {
+                    Text("当前版本 $versionName。下载完成后请通过系统安装器覆盖安装；无需卸载旧版。若系统提示签名不一致，请保留旧版数据。")
+                    if (update.notes.isNotBlank()) {
+                        Text(update.notes, Modifier.padding(top = 12.dp), style = MaterialTheme.typography.bodySmall)
+                    }
+                    TextButton(onClick = { openSystem(Intent(Intent.ACTION_VIEW, Uri.parse(update.releaseUrl))) }) {
+                        Text("查看正式发布与校验文件")
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    pendingUpdate = null
+                    openSystem(Intent(Intent.ACTION_VIEW, Uri.parse(update.downloadUrl)))
+                }) { Text("下载新版 APK") }
+            },
+            dismissButton = { TextButton(onClick = { pendingUpdate = null }) { Text("稍后") } },
+        )
+    }
+
 }
