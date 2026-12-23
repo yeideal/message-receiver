@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2026 yeideal
+# SPDX-License-Identifier: Apache-2.0
+
 from concurrent.futures import ThreadPoolExecutor
 from http.client import HTTPSConnection
 from pathlib import Path

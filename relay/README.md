@@ -1,3 +1,6 @@
+<!-- SPDX-FileCopyrightText: 2026 yeideal
+     SPDX-License-Identifier: Apache-2.0 -->
+
 # Gmail 普通通知中继
 
 适配 Android 的白名单通知。只发送固定模板的“收到普通通知，请查看手机”；不会传输短信原文、验证码、发送者、号码、邮箱凭据或联系人。启用前须在 Android 端明确开启并配置精确的发件人/内容规则。请勿把中继作为登录或验证渠道。
