@@ -1,3 +1,8 @@
+/*
+ * SPDX-FileCopyrightText: 2026 yeideal
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
 package com.mistong.tools.msgreceiver
 
 import android.Manifest
@@ -71,6 +76,7 @@ private enum class Page(val title: String) {
     STATUS("短信转发器"),
     SETTINGS("转发设置"),
     HISTORY("转发记录"),
+    LICENSES("开源许可"),
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -144,7 +150,8 @@ private fun MessageReceiverApp() {
     LaunchedEffect(settings.keepAliveEnabled) {
         if (settings.keepAliveEnabled) KeepAliveService.start(context) else KeepAliveService.stop(context)
     }
-    BackHandler(enabled = page != Page.STATUS) { page = Page.STATUS }
+    fun back() { page = if (page == Page.LICENSES) Page.SETTINGS else Page.STATUS }
+    BackHandler(enabled = page != Page.STATUS) { back() }
 
     Scaffold(
         modifier = Modifier.imePadding(),
@@ -154,8 +161,8 @@ private fun MessageReceiverApp() {
                 title = { Text(page.title, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold) },
                 navigationIcon = {
                     if (page != Page.STATUS) {
-                        IconButton(onClick = { page = Page.STATUS }) {
-                            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "返回首页")
+                        IconButton(onClick = { back() }) {
+                            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "返回")
                         }
                     }
                 },
@@ -166,6 +173,8 @@ private fun MessageReceiverApp() {
                             Spacer(Modifier.width(6.dp))
                             Text("设置")
                         }
+                    } else if (page == Page.SETTINGS) {
+                        TextButton(onClick = { page = Page.LICENSES }) { Text("开源许可") }
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background),
@@ -218,6 +227,7 @@ private fun MessageReceiverApp() {
                                 }
                             }
                         }, onMessage = ::notify)
+                        Page.LICENSES -> LicenseScreen()
                         Page.HISTORY -> HistoryScreen(history) {
                             repo.clearHistory()
                             notify("已清空转发记录")

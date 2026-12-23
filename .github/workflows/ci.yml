@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2026 yeideal
+# SPDX-License-Identifier: Apache-2.0
+
 name: CI
 
 on:
@@ -30,8 +33,12 @@ jobs:
           distribution: temurin
           java-version: "17"
       - uses: gradle/actions/setup-gradle@v4
+      - name: Check SPDX license headers
+        run: python3 scripts/check-license-headers.py
       - name: Verify Android app
         run: ./gradlew --no-daemon :app:testDebugUnitTest :app:assembleDebug :app:assembleDebugAndroidTest :app:assembleRelease
+      - name: Verify packaged license notices
+        run: python3 scripts/check-license-headers.py --apk app/build/outputs/apk/release/app-release-unsigned.apk
       - name: Verify relay
         working-directory: relay
         env:

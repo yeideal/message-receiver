@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2026 yeideal
+# SPDX-License-Identifier: Apache-2.0
+
 """Single-device, fixed-mailbox notice relay; does not accept SMS content."""
 from contextlib import closing
 from email.message import EmailMessage

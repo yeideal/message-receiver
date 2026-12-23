@@ -1,3 +1,8 @@
+/*
+ * SPDX-FileCopyrightText: 2026 yeideal
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
 package com.mistong.tools.msgreceiver
 
 data class AppSettings(

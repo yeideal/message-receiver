@@ -1,0 +1,58 @@
+Message Receiver — third-party acknowledgements
+
+The release APK includes the libraries recorded in runtime-components.txt (resolved Android release runtime artifacts, not the entire build/test graph). Their copyrights and license terms remain with the respective upstream authors. The full Apache-2.0 text is in LICENSE. Additional upstream license texts are bundled in third-party-licenses/ and are readable offline. This inventory describes dependencies, not ownership of their code.
+
+AndroidX and Jetpack Compose (including Material icons)
+  Android Open Source Project and contributors; Apache-2.0.
+  https://github.com/androidx/androidx/blob/androidx-main/LICENSE.txt
+  https://github.com/google/material-design-icons/blob/master/LICENSE
+  The identical Apache-2.0 text found in the resolved AndroidX archive LICENSE entries is also retained as androidx.txt.
+
+Material Components for Android 1.13.0
+  Google LLC and contributors; Apache-2.0.
+  https://github.com/material-components/material-components-android/blob/1.13.0/LICENSE
+
+Kotlin standard library 2.2.21
+  JetBrains s.r.o. and Kotlin Programming Language contributors; Apache-2.0,
+  with third-party portions as identified in the upstream JVM/common library notice:
+  https://github.com/JetBrains/kotlin/blob/v2.2.21/license/README.md
+  GWT-derived collections: Google Inc., 2007–2008, Apache-2.0.
+  Guava-derived JVM unsigned math: The Guava Authors, 2011, Apache-2.0.
+  ThreeTen-derived time code: Stephen Colebourne & Michael Nascimento Santos, BSD-3-Clause (kotlin-threetenbp.txt).
+  Boost-derived JVM math: Eric Ford & Hubert Holin, 2001, BSL-1.0 (kotlin-boost.txt).
+  https://github.com/JetBrains/kotlin/blob/v2.2.21/license/LICENSE.txt
+
+Kotlinx Coroutines 1.9.0; Kotlinx Serialization 1.7.3
+  JetBrains s.r.o. and Kotlin Programming Language contributors; Apache-2.0.
+  https://github.com/Kotlin/kotlinx.coroutines/blob/1.9.0/LICENSE.txt
+  https://github.com/Kotlin/kotlinx.serialization/blob/v1.7.3/LICENSE.txt
+  Original attribution-bearing Coroutines text: kotlinx-coroutines.txt.
+
+JetBrains Java Annotations 23.0.0
+  JetBrains s.r.o.; Apache-2.0 (jetbrains-annotations.txt).
+  https://github.com/JetBrains/java-annotations/blob/23.0.0/LICENSE.txt
+
+ZXing Core 3.3.3
+  ZXing authors and contributors; Apache-2.0.
+  https://github.com/zxing/zxing/blob/zxing-3.3.3/LICENSE
+  zxing.txt preserves the complete upstream distribution license, including
+  its jai-imageio notice for the broader upstream distribution. It is retained
+  conservatively, not a claim the Android APK includes jai-imageio.
+
+Google Guava ListenableFuture 1.0, Error Prone annotations 2.15.0
+  Google and respective contributors; Apache-2.0.
+  https://github.com/google/guava
+  https://github.com/google/error-prone/blob/v2.15.0/COPYING
+
+JSpecify 1.0.0
+  JSpecify authors and contributors; Apache-2.0.
+  https://github.com/jspecify/jspecify/blob/v1.0.0/LICENSE
+
+Build and test (not a claim that these are shipped in the release APK):
+  Gradle Wrapper: original authors; Apache-2.0. Original script headers
+  and embedded JAR LICENSE are preserved.
+  JUnit 4.13.2: Eclipse Public License 1.0; see LICENSES/EPL-1.0.txt
+  https://github.com/junit-team/junit4/blob/r4.13.2/LICENSE-junit.txt
+  Android test libraries and the build toolchain remain governed by the
+  licenses of their respective upstream projects.
+  Python relay uses the Python standard library, not bundled with this source.
