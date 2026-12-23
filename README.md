@@ -49,3 +49,7 @@ adb install -r app/build/outputs/apk/debug/app-debug.apk
 Copyright 2026 yeideal. 项目自有代码和图标采用 [Apache License 2.0](LICENSE)，第三方组件仍遵循各自许可，详见 [NOTICE](NOTICE)、[第三方声明](THIRD_PARTY_NOTICES.txt) 和 [运行依赖清单](runtime-components.txt)。APK 可在设置页打开「开源许可」离线查看。新增源码使用 SPDX 简洁文件头；不得覆盖上游版权声明。
 
 本仓库现有的本地转发、通用 Webhook 和可自建的 Gmail 中继均属于开源范围。未来独立商业云服务及专有集成（如有）将另行开发、单独许可，不影响开源版本的独立使用。
+
+## 应用更新
+
+设置页提供「检查更新」，启动时每天最多自动检查一次 GitHub Releases 正式版。不会上传短信、账号或设置，不自动下载或安装；确认下载后由浏览器和 Android 系统安装器处理，系统要求签名一致。若签名不同，不要卸载旧版，应先保留数据。更新依赖 GitHub 网络可用性；API 检查不可用时可使用「查看发布」打开官方 Releases 页面手动下载。
