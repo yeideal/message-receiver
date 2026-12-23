@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2026 yeideal
+# SPDX-License-Identifier: Apache-2.0
+
 """Offline fixture for a previously installed synthetic Android test APK; explicit ADB serial required."""
 import argparse
 import base64

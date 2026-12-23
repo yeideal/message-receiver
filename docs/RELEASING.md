@@ -1,3 +1,6 @@
+<!-- SPDX-FileCopyrightText: 2026 yeideal
+     SPDX-License-Identifier: Apache-2.0 -->
+
 # 发布流程
 
 本仓库采用标准 Gitflow：

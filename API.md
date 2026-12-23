@@ -1,3 +1,6 @@
+<!-- SPDX-FileCopyrightText: 2026 yeideal
+     SPDX-License-Identifier: Apache-2.0 -->
+
 # 转发接口
 
 ## 通用 Webhook

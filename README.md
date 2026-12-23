@@ -1,3 +1,6 @@
+<!-- SPDX-FileCopyrightText: 2026 yeideal
+     SPDX-License-Identifier: Apache-2.0 -->
+
 # 短信转发器 · Message Receiver
 
 适用于自有 Android 手机的短信转发与通知工具，支持双卡筛选、通用 Webhook、钉钉机器人和可选的固定模板 Gmail 通知。
@@ -40,3 +43,9 @@ adb install -r app/build/outputs/apk/debug/app-debug.apk
 ## 反馈
 
 请在 GitHub Issues 提交可复现的缺陷或建议，附应用版本、Android 版本、设备型号、操作步骤、预期结果和实际结果。使用脱敏或合成数据复现。
+
+## 开源许可
+
+Copyright 2026 yeideal. 项目自有代码和图标采用 [Apache License 2.0](LICENSE)，第三方组件仍遵循各自许可，详见 [NOTICE](NOTICE)、[第三方声明](THIRD_PARTY_NOTICES.txt) 和 [运行依赖清单](runtime-components.txt)。APK 可在设置页打开「开源许可」离线查看。新增源码使用 SPDX 简洁文件头；不得覆盖上游版权声明。
+
+本仓库现有的本地转发、通用 Webhook 和可自建的 Gmail 中继均属于开源范围。未来独立商业云服务及专有集成（如有）将另行开发、单独许可，不影响开源版本的独立使用。
