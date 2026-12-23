@@ -8,7 +8,7 @@
 - 正式标签：只在 `master` 上的 release-finish merge commit 创建，格式为 `v<versionName>`。
 - 回合：正式标签创建后，将已打标签的 `master` 提交再以 merge commit 合回 `trunk`；不直接把 release 分支分别合入两个长期分支。
 
-PR、功能分支和 release 分支只运行无签名 CI。只有正式标签会读取 GitHub Actions Secrets，构建并验证正式签名 APK，生成 SHA-256，发布 GitHub Release，再从 Release 下载资产复核校验和。
+PR、功能分支和 release 分支只运行无签名 CI。正式标签的构建任务不读取签名 Secrets；独立签名任务仅在签名步骤读取既有签名凭据，核验证书、包名和版本。发布任务不读取签名秘密，先创建草稿、核验 APK 与校验和，再公开发布并匿名回读。相同标签的重试只能接受字节相同的已有资产，不覆盖已发布资产。
 
 ## 正式签名 Secrets
 
@@ -23,6 +23,8 @@ PR、功能分支和 release 分支只运行无签名 CI。只有正式标签会
 签名文件、口令和恢复材料不得提交到 Git、Issue、PR、Actions 日志或普通聊天。至少保留一份 GitHub 之外的加密恢复备份，并在项目维护文档登记证书指纹、备份位置、恢复步骤和启用日期。
 
 ## Release finish
+
+trunk 和 master 均受保护，正式与回合合并必须使用 PR，等待 GitHub Actions verify 成功后使用 merge commit。
 
 以当前 Android `versionName = "1.0"`、`versionCode = 1` 为例：
 
