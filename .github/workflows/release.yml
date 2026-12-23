@@ -121,7 +121,7 @@ jobs:
           test -x "$tools_dir/apksigner"
           "$tools_dir/zipalign" -P 16 -f 4 release-input/unsigned.apk "$work/aligned.apk"
           mkdir -p release-output
-          output="message-receiver-${VERSION_NAME}-${VERSION_CODE}.apk"
+          output="message-receiver-${VERSION_NAME}.apk"
           "$tools_dir/apksigner" sign --ks "$ks" --ks-type PKCS12 --ks-key-alias "$ANDROID_KEY_ALIAS" --ks-pass env:ANDROID_KEYSTORE_PASSWORD --key-pass env:ANDROID_KEY_PASSWORD --out "release-output/$output" "$work/aligned.apk"
           "$tools_dir/zipalign" -P 16 -c 4 "release-output/$output"
           "$tools_dir/apksigner" verify --verbose --print-certs "release-output/$output"
@@ -161,7 +161,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          apk="message-receiver-${VERSION_NAME}-${VERSION_CODE}.apk"
+          apk="message-receiver-${VERSION_NAME}.apk"
           cd release-output
           sha256sum -c "$apk.sha256"
           title="Message Receiver ${VERSION_NAME} (${VERSION_CODE})"
@@ -169,6 +169,8 @@ jobs:
           if ! gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
             gh release create "$GITHUB_REF_NAME" --draft --verify-tag --title "$title" --notes "$notes"
           fi
+          # The release title provides versionCode for clients without a code in the file name.
+          test "$(gh release view "$GITHUB_REF_NAME" --json name --jq .name)" = "$title"
           draft="$(gh release view "$GITHUB_REF_NAME" --json isDraft --jq .isDraft)"
           assets="$(gh release view "$GITHUB_REF_NAME" --json assets --jq '.assets[].name')"
           check_dir="$(mktemp -d)"
@@ -184,6 +186,9 @@ jobs:
             fi
           done
           (cd "$check_dir" && sha256sum -c "$apk.sha256")
+          actual_assets="$(gh release view "$GITHUB_REF_NAME" --json assets --jq '.assets[].name' | LC_ALL=C sort)"
+          expected_assets="$(printf '%s\n' "$apk" "$apk.sha256" | LC_ALL=C sort)"
+          test "$actual_assets" = "$expected_assets"
           if test "$draft" = true; then gh release edit "$GITHUB_REF_NAME" --draft=false; fi
           public_dir="$(mktemp -d)"
           for name in "$apk" "$apk.sha256"; do
